@@ -1,0 +1,142 @@
+[
+  {
+    "question": "What is the capital city of France?",
+    "options": ["London", "Paris", "Berlin", "Madrid"],
+    "correctAnswer": 1,
+    "category": "General",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "Which language is used to style web pages?",
+    "options": ["HTML", "CSS", "SQL", "Python"],
+    "correctAnswer": 1,
+    "category": "Technology",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "Which planet is known as the Red Planet?",
+    "options": ["Earth", "Venus", "Mars", "Jupiter"],
+    "correctAnswer": 2,
+    "category": "Science",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "Who wrote the play Romeo and Juliet?",
+    "options": ["William Shakespeare", "Charles Dickens", "Mark Twain", "Leo Tolstoy"],
+    "correctAnswer": 0,
+    "category": "History",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "What does CPU stand for?",
+    "options": ["Central Processing Unit", "Computer Personal Unit", "Central Program Utility", "Control Processing User"],
+    "correctAnswer": 0,
+    "category": "Technology",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "What is the chemical symbol for gold?",
+    "options": ["Ag", "Au", "Fe", "Gd"],
+    "correctAnswer": 1,
+    "category": "Science",
+    "difficulty": "Medium"
+  },
+  {
+    "question": "Which is the largest ocean on Earth?",
+    "options": ["Atlantic Ocean", "Indian Ocean", "Pacific Ocean", "Arctic Ocean"],
+    "correctAnswer": 2,
+    "category": "General",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "In which year did India gain independence?",
+    "options": ["1945", "1947", "1950", "1952"],
+    "correctAnswer": 1,
+    "category": "History",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "Which data structure follows FIFO?",
+    "options": ["Stack", "Queue", "Tree", "Graph"],
+    "correctAnswer": 1,
+    "category": "Technology",
+    "difficulty": "Medium"
+  },
+  {
+    "question": "What is the process by which plants make food?",
+    "options": ["Respiration", "Digestion", "Photosynthesis", "Transpiration"],
+    "correctAnswer": 2,
+    "category": "Science",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "Which HTML tag is used to create a hyperlink?",
+    "options": ["<link>", "<a>", "<href>", "<url>"],
+    "correctAnswer": 1,
+    "category": "Technology",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "Who was the first person to walk on the Moon?",
+    "options": ["Yuri Gagarin", "Neil Armstrong", "Buzz Aldrin", "John Glenn"],
+    "correctAnswer": 1,
+    "category": "History",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "What is the square root of 144?",
+    "options": ["10", "11", "12", "14"],
+    "correctAnswer": 2,
+    "category": "General",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "Which protocol is used for secure web communication?",
+    "options": ["HTTP", "FTP", "HTTPS", "SMTP"],
+    "correctAnswer": 2,
+    "category": "Technology",
+    "difficulty": "Medium"
+  },
+  {
+    "question": "What is the smallest unit of life?",
+    "options": ["Atom", "Cell", "Tissue", "Organ"],
+    "correctAnswer": 1,
+    "category": "Science",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "The Taj Mahal is located in which city?",
+    "options": ["Delhi", "Mumbai", "Agra", "Jaipur"],
+    "correctAnswer": 2,
+    "category": "History",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "Which JavaScript method converts JSON text to an object?",
+    "options": ["JSON.parse()", "JSON.stringify()", "JSON.convert()", "JSON.object()"],
+    "correctAnswer": 0,
+    "category": "Technology",
+    "difficulty": "Medium"
+  },
+  {
+    "question": "Which gas is most abundant in Earth's atmosphere?",
+    "options": ["Oxygen", "Carbon Dioxide", "Nitrogen", "Hydrogen"],
+    "correctAnswer": 2,
+    "category": "Science",
+    "difficulty": "Medium"
+  },
+  {
+    "question": "Who is known as the Father of the Indian Constitution?",
+    "options": ["Mahatma Gandhi", "B. R. Ambedkar", "Jawaharlal Nehru", "Sardar Patel"],
+    "correctAnswer": 1,
+    "category": "History",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "Which number system is used internally by computers?",
+    "options": ["Decimal", "Binary", "Octal", "Roman"],
+    "correctAnswer": 1,
+    "category": "Technology",
+    "difficulty": "Easy"
+  }
+]

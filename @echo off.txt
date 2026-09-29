@@ -1,0 +1,21 @@
+@echo off
+echo Starting TriviaClash...
+echo.
+
+start "TriviaClash Backend" cmd /k "cd /d C:\Users\Admin\Downloads\trivia-app\trivia-app\backend && npm run dev"
+
+timeout /t 3 /nobreak >nul
+
+start "TriviaClash Frontend" cmd /k "cd /d C:\Users\Admin\Downloads\trivia-app\trivia-app\frontend && npm run dev"
+
+timeout /t 5 /nobreak >nul
+
+start http://localhost:5173
+
+echo.
+echo TriviaClash is starting!
+echo Backend: http://localhost:5000
+echo Frontend: http://localhost:5173
+echo.
+echo Close both terminal windows when done.
+pause
