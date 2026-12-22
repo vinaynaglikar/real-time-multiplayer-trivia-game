@@ -1,42 +1,54 @@
-const DIFFICULTY_STYLES = {
-  easy: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
-  medium: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300",
-  hard: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+const DIFFICULTY_DOT = {
+  easy: "bg-[var(--positive)]",
+  medium: "bg-[var(--accent)]",
+  hard: "bg-[var(--negative)]",
 };
+
+const pad2 = (n) => String(n).padStart(2, "0");
 
 export default function QuestionCard({ question, selectedIndex, revealIndex, onSelect, disabled }) {
   return (
     <div className="card">
-      <div className="flex items-center justify-between mb-4">
-        <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-          Question {question.index + 1} / {question.totalQuestions}
+      <div className="flex items-center justify-between gap-4 pb-4 mb-6 border-b border-[var(--border-hairline)]">
+        <span className="font-mono text-xs text-[var(--text-muted)] num-tabular">
+          {pad2(question.index + 1)} / {pad2(question.totalQuestions)}
         </span>
-        <span className={`text-xs font-semibold px-2 py-1 rounded-full capitalize ${DIFFICULTY_STYLES[question.difficulty] || ""}`}>
+        <span className="inline-flex items-center gap-2 font-mono text-xs text-[var(--text-secondary)] num-tabular capitalize">
+          <span className={`w-2 h-2 rounded-full ${DIFFICULTY_DOT[question.difficulty] || "bg-[var(--text-muted)]"}`} />
           {question.difficulty} · {question.points} pts
         </span>
       </div>
 
-      <h2 className="text-xl font-semibold mb-6 text-gray-900 dark:text-gray-100">{question.text}</h2>
+      <h2 className="text-lg sm:text-xl font-medium leading-snug mb-6 text-[var(--text-primary)]">
+        {question.text}
+      </h2>
 
       <div className="grid sm:grid-cols-2 gap-3">
         {question.options.map((option, i) => {
-          let style = "border-gray-300 dark:border-gray-700 hover:border-brand-400";
+          let stateStyle =
+            "border-[var(--border-hairline)] bg-[var(--bg-page)] hover:border-[var(--border-strong)]";
           if (revealIndex !== null && revealIndex !== undefined) {
-            if (i === revealIndex) style = "border-green-500 bg-green-50 dark:bg-green-900/30";
-            else if (i === selectedIndex) style = "border-red-500 bg-red-50 dark:bg-red-900/30";
+            if (i === revealIndex) {
+              stateStyle = "border-[var(--positive)] bg-[var(--positive-surface)]";
+            } else if (i === selectedIndex) {
+              stateStyle = "border-[var(--negative)] bg-[var(--negative-surface)]";
+            }
           } else if (i === selectedIndex) {
-            style = "border-brand-500 bg-brand-50 dark:bg-brand-900/30";
+            stateStyle = "border-[var(--accent)] bg-[var(--accent-surface)]";
           }
 
           return (
             <button
               key={i}
+              type="button"
               disabled={disabled}
               onClick={() => onSelect(i)}
-              className={`text-left px-4 py-3 rounded-xl border-2 transition-colors disabled:cursor-not-allowed ${style}`}
+              className={`text-left px-4 py-3 rounded-lg border transition-[background-color,border-color,transform] duration-150 ease-snappy active:scale-[0.99] disabled:cursor-not-allowed flex items-start gap-3 ${stateStyle}`}
             >
-              <span className="font-medium mr-2 text-gray-400">{String.fromCharCode(65 + i)}.</span>
-              {option}
+              <span className="font-mono text-xs font-medium w-6 h-6 shrink-0 rounded flex items-center justify-center bg-[var(--bg-card)] border border-[var(--border-hairline)] text-[var(--text-secondary)] mt-0.5">
+                {String.fromCharCode(65 + i)}
+              </span>
+              <span className="text-sm leading-relaxed text-[var(--text-primary)]">{option}</span>
             </button>
           );
         })}

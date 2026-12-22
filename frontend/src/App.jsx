@@ -18,6 +18,7 @@ import Profile from "./pages/Profile";
 
 import AdminLayout from "./pages/admin/AdminLayout";
 import AdminOverview from "./pages/admin/AdminOverview";
+import ArrangeQuizzes from "./pages/admin/ArrangeQuizzes";
 import ManageQuestions from "./pages/admin/ManageQuestions";
 import ManageCategories from "./pages/admin/ManageCategories";
 import ManageUsers from "./pages/admin/ManageUsers";
@@ -99,6 +100,7 @@ export default function App() {
               }
             >
               <Route index element={<AdminOverview />} />
+              <Route path="quizzes" element={<ArrangeQuizzes />} />
               <Route path="questions" element={<ManageQuestions />} />
               <Route path="categories" element={<ManageCategories />} />
               <Route path="users" element={<ManageUsers />} />

@@ -1,11 +1,6 @@
 // Run with: npm run seed
-// Populates categories, migrates the original in-memory questions.json into
-// MongoDB, and creates a default admin account so the admin dashboard has
-// somewhere to log in immediately after setup.
-require("dotenv").config();
-const path = require("path");
+// Also imported by config/db.js when booting the development in-memory fallback.
 const mongoose = require("mongoose");
-const connectDB = require("../config/db");
 const Category = require("../models/Category");
 const Question = require("../models/Question");
 const User = require("../models/User");
@@ -24,8 +19,6 @@ const CATEGORY_NAMES = [
   "General Knowledge",
 ];
 
-// Maps the old flat category strings from questions.json onto the new,
-// richer category list so none of the original questions are lost.
 const LEGACY_CATEGORY_MAP = {
   General: "General Knowledge",
   Technology: "JavaScript",
@@ -36,10 +29,7 @@ const LEGACY_CATEGORY_MAP = {
 const slugify = (name) =>
   name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
-const seed = async () => {
-  await connectDB();
-
-  console.log("Seeding categories...");
+async function seedData() {
   const categoryDocs = {};
   for (const name of CATEGORY_NAMES) {
     const slug = slugify(name);
@@ -51,22 +41,18 @@ const seed = async () => {
     categoryDocs[name] = category;
   }
 
-  console.log("Creating default admin account (if missing)...");
   const adminEmail = "admin@trivia.local";
   const existingAdmin = await User.findOne({ email: adminEmail });
   if (!existingAdmin) {
     await User.create({
       username: "admin",
       email: adminEmail,
-      password: "Admin@123", // change this immediately after first login
+      password: "Admin@123",
       role: "admin",
     });
-    console.log(`Admin created -> email: ${adminEmail} / password: Admin@123 (CHANGE THIS)`);
-  } else {
-    console.log("Admin account already exists, skipping.");
+    console.log(`Admin created -> email: ${adminEmail} / password: Admin@123`);
   }
 
-  console.log("Migrating legacy questions.json...");
   let migrated = 0;
   for (const q of legacyQuestions) {
     const mappedCategoryName = LEGACY_CATEGORY_MAP[q.category] || "General Knowledge";
@@ -85,14 +71,22 @@ const seed = async () => {
     });
     migrated++;
   }
-  console.log(`Migrated ${migrated} legacy questions.`);
+  console.log(`Seed complete: ${CATEGORY_NAMES.length} topics, ${migrated} questions added.`);
+}
 
-  console.log("Seeding complete.");
-  await mongoose.disconnect();
-  process.exit(0);
-};
+if (require.main === module) {
+  require("dotenv").config();
+  const connectDB = require("../config/db");
+  connectDB()
+    .then(() => seedData())
+    .then(async () => {
+      await mongoose.disconnect();
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error("Seed failed:", err);
+      process.exit(1);
+    });
+}
 
-seed().catch((err) => {
-  console.error("Seed failed:", err);
-  process.exit(1);
-});
+module.exports = { seedData };

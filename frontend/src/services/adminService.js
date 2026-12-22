@@ -55,3 +55,23 @@ export const deleteCategory = async (id) => {
   const { data } = await api.delete(`/categories/${id}`);
   return data;
 };
+
+export const getAdminQuizzes = async () => {
+  const { data } = await api.get("/quizzes");
+  return data;
+};
+
+export const createAdminQuiz = async (payload) => {
+  const { data } = await api.post("/quizzes", payload);
+  return data;
+};
+
+export const updateAdminQuiz = async (id, payload) => {
+  const { data } = await api.put(`/quizzes/${id}`, payload);
+  return data;
+};
+
+export const deleteAdminQuiz = async (id) => {
+  const { data } = await api.delete(`/quizzes/${id}`);
+  return data;
+};

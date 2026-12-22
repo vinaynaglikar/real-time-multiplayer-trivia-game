@@ -1,16 +1,18 @@
+const mongoose = require("mongoose");
 const Question = require("../models/Question");
 const Category = require("../models/Category");
 const User = require("../models/User");
 const Match = require("../models/Match");
+const Quiz = require("../models/Quiz");
 const generateRoomCode = require("../utils/roomCode");
 const { verifySocketToken } = require("../middleware/auth");
 
 // All active rooms live in memory for the lifetime of the process, keyed
-// by room code. This mirrors the original in-memory design but now feeds
+// by room code. This mirrors the original in-memory design while feeding
 // persistent results into MongoDB once a game finishes.
 const rooms = new Map();
 
-const DEFAULT_TIME_LIMIT_SEC = 20; // within the requested 15-30s range
+const DEFAULT_TIME_LIMIT_SEC = 20; // within the 15-30s range
 const MIN_TIME_LIMIT_SEC = 15;
 const MAX_TIME_LIMIT_SEC = 30;
 
@@ -18,9 +20,14 @@ function createRoomState({ roomCode, hostSocketId, hostUser }) {
   return {
     roomCode,
     hostSocketId,
-    hostUserId: hostUser.id,
+    hostUserId: hostUser._id ? hostUser._id.toString() : hostUser.id,
     players: new Map(), // socketId -> { userId, username, score, correctAnswers, wrongAnswers }
+    quizId: null,
+    quizTitle: null,
     category: null,
+    topics: [], // array of category ID strings
+    selectedQuestions: [], // optional curated question IDs
+    customQuestions: [], // admin-authored questions attached directly to this quiz
     difficulty: "mixed",
     questionCount: 10,
     timeLimit: DEFAULT_TIME_LIMIT_SEC,
@@ -36,8 +43,11 @@ function roomSummary(room) {
   return {
     roomCode: room.roomCode,
     hostUserId: room.hostUserId,
+    quizId: room.quizId,
+    quizTitle: room.quizTitle,
     status: room.status,
     category: room.category,
+    topics: room.topics,
     difficulty: room.difficulty,
     questionCount: room.questionCount,
     timeLimit: room.timeLimit,
@@ -47,6 +57,42 @@ function roomSummary(room) {
       score: p.score,
     })),
   };
+}
+
+function getActiveRoomSummary(roomCode) {
+  const room = rooms.get(roomCode?.toUpperCase());
+  return room ? roomSummary(room) : null;
+}
+
+async function hydrateRoomFromQuiz(code) {
+  const quiz = await Quiz.findOne({ roomCode: code, status: { $in: ["open", "live"] } });
+  if (!quiz) return null;
+
+  const room = createRoomState({
+    roomCode: quiz.roomCode,
+    hostSocketId: null,
+    hostUser: { id: quiz.createdBy.toString() },
+  });
+  room.quizId = quiz._id.toString();
+  room.quizTitle = quiz.title;
+  room.topics = (quiz.topics || []).map((t) => t.toString());
+  room.category = room.topics.length === 1 ? room.topics[0] : null;
+  room.selectedQuestions = (quiz.selectedQuestions || []).map((q) => q.toString());
+  room.customQuestions = (quiz.customQuestions || []).map((q) => ({
+    text: q.text,
+    options: q.options,
+    correctAnswerIndex: q.correctAnswerIndex,
+    difficulty: q.difficulty || "medium",
+    points: q.points || 20,
+  }));
+  room.difficulty = quiz.difficulty || "mixed";
+  room.questionCount =
+    room.customQuestions.length > 0
+      ? room.customQuestions.length
+      : quiz.questionCount || 10;
+  room.timeLimit = quiz.timeLimit || DEFAULT_TIME_LIMIT_SEC;
+  rooms.set(quiz.roomCode, room);
+  return room;
 }
 
 function attachGameSocket(io) {
@@ -63,20 +109,28 @@ function attachGameSocket(io) {
   });
 
   io.on("connection", (socket) => {
-    socket.on("room:create", async ({ categoryId, difficulty, questionCount, timeLimit }, callback) => {
+    socket.on("room:create", async ({ categoryId, topics, difficulty, questionCount, timeLimit, title }, callback) => {
       try {
         const hostUser = await User.findById(socket.userId);
         if (!hostUser) return callback?.({ error: "User not found" });
 
         let roomCode = generateRoomCode();
-        while (rooms.has(roomCode)) roomCode = generateRoomCode(); // avoid rare collisions
+        while (rooms.has(roomCode)) roomCode = generateRoomCode();
 
         const room = createRoomState({ roomCode, hostSocketId: socket.id, hostUser });
-        room.category = categoryId || null;
+        const topicList = Array.isArray(topics) && topics.length > 0
+          ? topics.filter(Boolean)
+          : categoryId
+            ? [categoryId]
+            : [];
+
+        room.topics = topicList;
+        room.category = topicList.length === 1 ? topicList[0] : null;
+        room.quizTitle = title?.trim() || null;
         room.difficulty = difficulty || "mixed";
-        room.questionCount = Math.min(Math.max(parseInt(questionCount) || 10, 3), 25);
+        room.questionCount = Math.min(Math.max(parseInt(questionCount, 10) || 10, 3), 25);
         room.timeLimit = Math.min(
-          Math.max(parseInt(timeLimit) || DEFAULT_TIME_LIMIT_SEC, MIN_TIME_LIMIT_SEC),
+          Math.max(parseInt(timeLimit, 10) || DEFAULT_TIME_LIMIT_SEC, MIN_TIME_LIMIT_SEC),
           MAX_TIME_LIMIT_SEC
         );
         room.players.set(socket.id, {
@@ -99,15 +153,36 @@ function attachGameSocket(io) {
 
     socket.on("room:join", async ({ roomCode }, callback) => {
       try {
-        const room = rooms.get(roomCode?.toUpperCase());
+        const code = roomCode?.trim().toUpperCase();
+        if (!code) return callback?.({ error: "Room code is required" });
+
+        let room = rooms.get(code);
+        if (!room) {
+          room = await hydrateRoomFromQuiz(code);
+        }
         if (!room) return callback?.({ error: "Room not found" });
         if (room.status !== "lobby") return callback?.({ error: "Game already started" });
 
         const user = await User.findById(socket.userId);
         if (!user) return callback?.({ error: "User not found" });
 
+        const userIdStr = user._id.toString();
+
+        // Remove any stale socket entry for this same user if they refreshed or rejoined
+        for (const [existingSid, existingPlayer] of room.players.entries()) {
+          if (existingPlayer.userId === userIdStr && existingSid !== socket.id) {
+            room.players.delete(existingSid);
+          }
+        }
+
+        // If this user is the room host (or an admin joining an arranged quiz with no active host socket), bind hostSocketId
+        if (room.hostUserId === userIdStr || (!room.hostSocketId && user.role === "admin")) {
+          room.hostSocketId = socket.id;
+          room.hostUserId = userIdStr;
+        }
+
         room.players.set(socket.id, {
-          userId: user._id.toString(),
+          userId: userIdStr,
           username: user.username,
           score: 0,
           correctAnswers: 0,
@@ -130,25 +205,70 @@ function attachGameSocket(io) {
         const roomCode = socket.data.roomCode;
         const room = rooms.get(roomCode);
         if (!room) return callback?.({ error: "Room not found" });
-        if (room.hostSocketId !== socket.id) return callback?.({ error: "Only the host can start the game" });
+        if (room.hostSocketId !== socket.id && room.hostUserId !== socket.userId) {
+          return callback?.({ error: "Only the host can start the game" });
+        }
         if (room.players.size < 1) return callback?.({ error: "Need at least 1 player to start" });
 
-        const filter = { difficulty: room.difficulty === "mixed" ? { $exists: true } : room.difficulty };
-        if (room.category) filter.category = room.category;
+        // If this room belongs to an arranged Quiz, pull latest edits (e.g. edited customQuestions/timeLimit) right before starting
+        if (room.quizId) {
+          const latestQuiz = await Quiz.findById(room.quizId).lean();
+          if (latestQuiz) {
+            room.quizTitle = latestQuiz.title;
+            room.topics = (latestQuiz.topics || []).map((t) => t.toString());
+            room.selectedQuestions = (latestQuiz.selectedQuestions || []).map((q) => q.toString());
+            room.customQuestions = (latestQuiz.customQuestions || []).map((q) => ({
+              text: q.text,
+              options: q.options,
+              correctAnswerIndex: q.correctAnswerIndex,
+              difficulty: q.difficulty || "medium",
+              points: q.points || 20,
+            }));
+            room.difficulty = latestQuiz.difficulty || room.difficulty;
+            room.timeLimit = latestQuiz.timeLimit || room.timeLimit;
+            room.questionCount =
+              room.customQuestions.length > 0
+                ? room.customQuestions.length
+                : latestQuiz.questionCount || room.questionCount;
+          }
+        }
 
-        // Random sample of questions matching the chosen category/difficulty
-        const questions = await Question.aggregate([
-          { $match: filter },
-          { $sample: { size: room.questionCount } },
-        ]);
+        let questions = [];
+        if (room.customQuestions && room.customQuestions.length > 0) {
+          questions = room.customQuestions;
+        } else if (room.selectedQuestions && room.selectedQuestions.length > 0) {
+          const objectIds = room.selectedQuestions.map((id) => new mongoose.Types.ObjectId(id));
+          const found = await Question.find({ _id: { $in: objectIds } }).lean();
+          const byId = new Map(found.map((q) => [q._id.toString(), q]));
+          questions = room.selectedQuestions.map((id) => byId.get(id)).filter(Boolean);
+        } else {
+          const filter = {};
+          if (room.difficulty && room.difficulty !== "mixed") {
+            filter.difficulty = room.difficulty;
+          }
+          if (room.topics && room.topics.length > 0) {
+            filter.category = { $in: room.topics.map((id) => new mongoose.Types.ObjectId(id)) };
+          } else if (room.category) {
+            filter.category = new mongoose.Types.ObjectId(room.category);
+          }
+
+          questions = await Question.aggregate([
+            { $match: filter },
+            { $sample: { size: room.questionCount } },
+          ]);
+        }
 
         if (questions.length === 0) {
-          return callback?.({ error: "No questions available for this category/difficulty" });
+          return callback?.({ error: "No questions available for this topic/difficulty" });
         }
 
         room.questions = questions;
         room.status = "in-progress";
         room.currentQuestionIndex = -1;
+
+        if (room.quizId) {
+          await Quiz.findByIdAndUpdate(room.quizId, { status: "live" }).catch(() => {});
+        }
 
         callback?.({ started: true });
         sendNextQuestion(io, room);
@@ -172,8 +292,6 @@ function attachGameSocket(io) {
       const question = room.questions[questionIndex];
       const isCorrect = answerIndex === question.correctAnswerIndex;
 
-      // Small speed bonus rewards fast, correct answers without letting it
-      // dominate the base difficulty score.
       let pointsEarned = 0;
       if (isCorrect) {
         const speedFactor = Math.max(0, 1 - timeTakenMs / (room.timeLimit * 1000));
@@ -231,8 +349,9 @@ function attachGameSocket(io) {
       } else {
         // Hand off host duties if the host disconnected mid-lobby.
         if (room.hostSocketId === socket.id) {
-          const [nextHostSocketId] = room.players.keys();
+          const [nextHostSocketId, nextHostPlayer] = room.players.entries().next().value;
           room.hostSocketId = nextHostSocketId;
+          room.hostUserId = nextHostPlayer.userId;
         }
         io.to(roomCode).emit("room:update", roomSummary(room));
       }
@@ -286,14 +405,17 @@ async function endGame(io, room) {
 
   try {
     let categoryName = "Mixed";
-    if (room.category) {
+    if (room.topics && room.topics.length > 0) {
+      const cats = await Category.find({ _id: { $in: room.topics } }).select("name");
+      if (cats.length > 0) categoryName = cats.map((c) => c.name).join(", ");
+    } else if (room.category) {
       const cat = await Category.findById(room.category);
       categoryName = cat?.name || "Unknown";
     }
 
     await Match.create({
       roomCode: room.roomCode,
-      category: room.category || undefined,
+      category: room.category || (room.topics?.[0] ?? undefined),
       categoryName,
       difficulty: room.difficulty,
       questionCount: room.questions.length,
@@ -308,7 +430,10 @@ async function endGame(io, room) {
       winnerUsername: winner?.username,
     });
 
-    // Update each participant's aggregate stats used by the leaderboard/dashboard.
+    if (room.quizId) {
+      await Quiz.findByIdAndUpdate(room.quizId, { status: "ended" }).catch(() => {});
+    }
+
     await Promise.all(
       results.map((p, i) =>
         User.findByIdAndUpdate(p.userId, {
@@ -332,4 +457,5 @@ async function endGame(io, room) {
   setTimeout(() => rooms.delete(room.roomCode), 60_000);
 }
 
+attachGameSocket.getActiveRoomSummary = getActiveRoomSummary;
 module.exports = attachGameSocket;

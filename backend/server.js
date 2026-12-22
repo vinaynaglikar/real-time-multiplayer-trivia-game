@@ -17,6 +17,7 @@ const userRoutes = require("./routes/userRoutes");
 const leaderboardRoutes = require("./routes/leaderboardRoutes");
 const matchRoutes = require("./routes/matchRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const quizRoutes = require("./routes/quizRoutes");
 
 connectDB();
 
@@ -56,6 +57,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/leaderboard", leaderboardRoutes);
 app.use("/api/matches", matchRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/quizzes", quizRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

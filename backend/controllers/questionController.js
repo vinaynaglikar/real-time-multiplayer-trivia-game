@@ -8,6 +8,10 @@ const getQuestions = async (req, res, next) => {
     const filter = {};
     if (req.query.category) filter.category = req.query.category;
     if (req.query.difficulty) filter.difficulty = req.query.difficulty;
+    if (req.query.search) {
+      const escaped = req.query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (escaped) filter.text = { $regex: escaped, $options: "i" };
+    }
 
     const questions = await Question.find(filter).populate("category", "name slug").sort({ createdAt: -1 });
     res.json(questions);

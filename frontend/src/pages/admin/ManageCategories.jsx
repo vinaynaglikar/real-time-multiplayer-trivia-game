@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import { getCategories } from "../../services/gameService";
 import { createCategory, updateCategory, deleteCategory } from "../../services/adminService";
 import Loader from "../../components/Loader";
@@ -9,7 +11,7 @@ export default function ManageCategories() {
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState("");
 
-  const load = () => getCategories().then(setCategories).catch(() => setError("Failed to load categories"));
+  const load = () => getCategories().then(setCategories).catch(() => setError("Failed to load topics"));
 
   useEffect(() => {
     load();
@@ -28,7 +30,7 @@ export default function ManageCategories() {
       setEditingId(null);
       load();
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to save category");
+      setError(err.response?.data?.message || "Failed to save topic");
     }
   };
 
@@ -38,83 +40,137 @@ export default function ManageCategories() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm("Delete this category? This only works if no questions use it.")) return;
+    setError("");
     try {
       await deleteCategory(id);
       load();
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to delete category");
+      setError(err.response?.data?.message || "Failed to delete topic");
     }
   };
 
-  if (!categories) return <Loader label="Loading categories..." />;
+  if (!categories) return <Loader label="Loading topics" />;
 
   return (
-    <div className="grid md:grid-cols-3 gap-6">
-      <div className="card md:col-span-1 h-fit">
-        <h3 className="font-semibold mb-4">{editingId ? "Edit Category" : "New Category"}</h3>
-        {error && <p className="text-sm text-red-500 mb-3">{error}</p>}
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <input
-            required
-            placeholder="Name"
-            className="input-field"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
-          <textarea
-            placeholder="Description (optional)"
-            className="input-field"
-            rows={3}
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-          />
-          <div className="flex gap-2">
-            <button type="submit" className="btn-primary flex-1">
-              {editingId ? "Update" : "Create"}
-            </button>
-            {editingId && (
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => {
-                  setEditingId(null);
-                  setForm({ name: "", description: "" });
-                }}
-              >
-                Cancel
-              </button>
-            )}
-          </div>
-        </form>
+    <div className="space-y-6 animate-fade-rise">
+      <div>
+        <h1 className="text-2xl font-medium tracking-tight text-[var(--text-primary)]">Topics</h1>
+        <p className="text-sm text-[var(--text-secondary)] mt-1">
+          Create quiz topics and jump directly into adding questions for each one.
+        </p>
       </div>
 
-      <div className="card md:col-span-2 !p-0 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 dark:bg-gray-800/60 text-gray-500">
-            <tr>
-              <th className="py-3 px-4 text-left">Name</th>
-              <th className="py-3 px-4 text-left">Slug</th>
-              <th className="py-3 px-4 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {categories.map((c) => (
-              <tr key={c._id} className="border-t border-gray-100 dark:border-gray-800/60">
-                <td className="py-3 px-4">{c.name}</td>
-                <td className="py-3 px-4 text-gray-400">{c.slug}</td>
-                <td className="py-3 px-4 text-right space-x-2">
-                  <button onClick={() => handleEdit(c)} className="text-brand-600 dark:text-brand-400 text-xs font-medium">
-                    Edit
-                  </button>
-                  <button onClick={() => handleDelete(c._id)} className="text-red-500 text-xs font-medium">
-                    Delete
-                  </button>
-                </td>
+      {error && (
+        <div className="text-sm text-[var(--negative)] bg-[var(--negative-surface)] px-4 py-2.5 rounded-lg">
+          {error}
+        </div>
+      )}
+
+      <div className="grid md:grid-cols-12 gap-6 items-start">
+        <div className="card md:col-span-4 space-y-4">
+          <h2 className="text-base font-medium text-[var(--text-primary)]">
+            {editingId ? "Edit topic" : "New topic"}
+          </h2>
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div>
+              <label className="text-xs font-medium block mb-1.5 text-[var(--text-secondary)]">Name</label>
+              <input
+                required
+                placeholder="React & TypeScript"
+                className="input-field"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium block mb-1.5 text-[var(--text-secondary)]">
+                Description <span className="font-normal text-[var(--text-muted)]">(optional)</span>
+              </label>
+              <textarea
+                placeholder="What this topic covers"
+                className="input-field"
+                rows={3}
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button type="submit" className="btn-accent flex-1">
+                {editingId ? "Update topic" : "Create topic"}
+              </button>
+              {editingId && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setEditingId(null);
+                    setForm({ name: "", description: "" });
+                  }}
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          </form>
+        </div>
+
+        <div className="card md:col-span-8 !p-0 overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-[var(--text-muted)] bg-[var(--bg-raised)] border-b border-[var(--border-hairline)]">
+                <th className="py-3 px-4 font-medium">Topic</th>
+                <th className="py-3 px-4 font-medium">Slug</th>
+                <th className="py-3 px-4 font-medium text-right">Questions</th>
+                <th className="py-3 px-4 font-medium text-right">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-hairline)]">
+              {categories.map((c) => (
+                <tr key={c._id}>
+                  <td className="py-3 px-4 font-medium text-[var(--text-primary)]">{c.name}</td>
+                  <td className="py-3 px-4 font-mono text-xs text-[var(--text-muted)]">{c.slug}</td>
+                  <td className="py-3 px-4 text-right font-mono num-tabular text-[var(--text-secondary)]">
+                    {c.questionCount ?? 0}
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      <Link
+                        to={`/admin/questions?category=${c._id}`}
+                        className="btn-secondary h-7 px-2.5 text-xs"
+                      >
+                        <Plus size={12} strokeWidth={1.5} />
+                        <span>Add questions</span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(c)}
+                        className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-raised)]"
+                        aria-label="Edit topic"
+                      >
+                        <Pencil size={13} strokeWidth={1.5} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(c._id)}
+                        className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--negative)]"
+                        aria-label="Delete topic"
+                      >
+                        <Trash2 size={13} strokeWidth={1.5} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {categories.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="py-8 text-center text-sm text-[var(--text-muted)]">
+                    No topics yet
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

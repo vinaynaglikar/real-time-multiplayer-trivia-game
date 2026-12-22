@@ -13,8 +13,17 @@ const slugify = (name) =>
 // @access  Public
 const getCategories = async (req, res, next) => {
   try {
-    const categories = await Category.find().sort({ name: 1 });
-    res.json(categories);
+    const [categories, counts] = await Promise.all([
+      Category.find().sort({ name: 1 }).lean(),
+      Question.aggregate([{ $group: { _id: "$category", count: { $sum: 1 } } }]),
+    ]);
+    const countMap = new Map(counts.map((c) => [c._id.toString(), c.count]));
+    res.json(
+      categories.map((cat) => ({
+        ...cat,
+        questionCount: countMap.get(cat._id.toString()) || 0,
+      }))
+    );
   } catch (error) {
     next(error);
   }

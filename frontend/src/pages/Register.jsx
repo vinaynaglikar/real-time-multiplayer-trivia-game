@@ -24,20 +24,24 @@ export default function Register() {
   };
 
   return (
-    <div className="max-w-md mx-auto mt-16 px-4">
+    <div className="max-w-md mx-auto mt-16 px-6 animate-fade-rise">
       <div className="card">
-        <h1 className="text-2xl font-bold mb-1 text-gray-900 dark:text-gray-100">Create your account</h1>
-        <p className="text-sm text-gray-500 mb-6">Join the leaderboard and start playing.</p>
+        <h1 className="text-2xl font-medium tracking-tight mb-1 text-[var(--text-primary)]">
+          Create account
+        </h1>
+        <p className="text-sm text-[var(--text-secondary)] mb-6">
+          Track scores and compete on the leaderboard
+        </p>
 
         {error && (
-          <div className="mb-4 text-sm text-red-600 bg-red-50 dark:bg-red-900/30 dark:text-red-300 px-3 py-2 rounded-lg">
+          <div className="mb-4 text-sm text-[var(--negative)] bg-[var(--negative-surface)] px-3 py-2.5 rounded-lg">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="text-sm font-medium block mb-1">Username</label>
+            <label className="text-sm font-medium block mb-1.5 text-[var(--text-primary)]">Username</label>
             <input
               required
               minLength={3}
@@ -48,7 +52,7 @@ export default function Register() {
             />
           </div>
           <div>
-            <label className="text-sm font-medium block mb-1">Email</label>
+            <label className="text-sm font-medium block mb-1.5 text-[var(--text-primary)]">Email</label>
             <input
               type="email"
               required
@@ -58,7 +62,7 @@ export default function Register() {
             />
           </div>
           <div>
-            <label className="text-sm font-medium block mb-1">Password</label>
+            <label className="text-sm font-medium block mb-1.5 text-[var(--text-primary)]">Password</label>
             <input
               type="password"
               required
@@ -68,14 +72,14 @@ export default function Register() {
               onChange={(e) => setForm({ ...form, password: e.target.value })}
             />
           </div>
-          <button type="submit" disabled={loading} className="btn-primary w-full">
-            {loading ? "Creating account..." : "Sign Up"}
+          <button type="submit" disabled={loading} className="btn-accent w-full">
+            {loading ? "Creating account" : "Sign up"}
           </button>
         </form>
 
-        <p className="text-sm text-gray-500 mt-4 text-center">
+        <p className="text-sm text-[var(--text-secondary)] mt-5 text-center">
           Already have an account?{" "}
-          <Link to="/login" className="text-brand-600 dark:text-brand-400 font-medium">
+          <Link to="/login" className="text-[var(--accent-ink)] font-medium hover:underline">
             Log in
           </Link>
         </p>

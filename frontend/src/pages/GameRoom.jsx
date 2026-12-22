@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useParams, useNavigate } from "react-router-dom";
+import { Award, Copy, Check, Link as LinkIcon, Play } from "lucide-react";
 import useSocket from "../hooks/useSocket";
 import Timer from "../components/Timer";
 import QuestionCard from "../components/QuestionCard";
@@ -23,16 +24,18 @@ export default function GameRoom() {
   const [finalResults, setFinalResults] = useState(null);
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
+  const [copied, setCopied] = useState("");
+  const joinedRef = useRef(false);
   const answerStartRef = useRef(Date.now());
 
-  const isHost = location.state?.isHost;
+  const isHost = Boolean(
+    (room?.hostUserId && user?._id && room.hostUserId === user._id) || location.state?.isHost
+  );
 
   useEffect(() => {
-    if (!socket) return;
+    if (!socket || !connected) return;
 
     const onRoomUpdate = (r) => setRoom(r);
-    const onPlayerJoined = () => {};
-    const onPlayerLeft = () => {};
     const onQuestion = (q) => {
       setQuestion(q);
       setSelectedIndex(null);
@@ -52,23 +55,32 @@ export default function GameRoom() {
     };
 
     socket.on("room:update", onRoomUpdate);
-    socket.on("room:playerJoined", onPlayerJoined);
-    socket.on("room:playerLeft", onPlayerLeft);
     socket.on("game:question", onQuestion);
     socket.on("game:timeUp", onTimeUp);
     socket.on("game:scoreboard", onScoreboard);
     socket.on("game:over", onGameOver);
 
+    // Ensure direct link navigation or page refresh joins/syncs the socket room automatically.
+    if (!joinedRef.current && roomCode) {
+      joinedRef.current = true;
+      socket.emit("room:join", { roomCode }, (res) => {
+        if (res?.error && phase === "lobby") {
+          setError(res.error);
+        } else if (res?.room) {
+          setRoom(res.room);
+        }
+      });
+    }
+
     return () => {
       socket.off("room:update", onRoomUpdate);
-      socket.off("room:playerJoined", onPlayerJoined);
-      socket.off("room:playerLeft", onPlayerLeft);
       socket.off("game:question", onQuestion);
       socket.off("game:timeUp", onTimeUp);
       socket.off("game:scoreboard", onScoreboard);
       socket.off("game:over", onGameOver);
     };
-  }, [socket]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [socket, connected, roomCode]);
 
   const handleStart = () => {
     setStarting(true);
@@ -95,52 +107,106 @@ export default function GameRoom() {
     );
   };
 
-  if (!connected) return <Loader label="Connecting to game server..." />;
+  const copyText = (text, key) => {
+    navigator.clipboard?.writeText(text);
+    setCopied(key);
+    setTimeout(() => setCopied(""), 1600);
+  };
+
+  if (!connected) return <Loader label="Connecting to game server" />;
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-10">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <p className="text-xs text-gray-400 uppercase tracking-wide">Room Code</p>
-          <p className="text-3xl font-bold tracking-widest text-brand-600 dark:text-brand-400">{roomCode}</p>
+    <div className="max-w-3xl mx-auto px-6 py-10 space-y-6 animate-fade-rise">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border-hairline)]">
+        <div className="space-y-1">
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-2xl font-medium tracking-[0.2em] text-[var(--accent-ink)]">
+              {roomCode}
+            </span>
+            {room?.quizTitle && (
+              <span className="text-sm font-medium text-[var(--text-primary)]">
+                · {room.quizTitle}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[var(--text-muted)]">
+            {room ? (
+              <>
+                <span className="capitalize">{room.difficulty}</span> ·{" "}
+                <span className="font-mono num-tabular">{room.questionCount} questions</span> ·{" "}
+                <span className="font-mono num-tabular">{room.timeLimit}s per question</span>
+              </>
+            ) : (
+              "Room lobby"
+            )}
+          </p>
         </div>
-        {(phase === "playing" || phase === "answered") && question && (
+
+        {(phase === "playing" || phase === "answered") && question ? (
           <Timer endsAt={question.endsAt} timeLimit={question.timeLimit} />
-        )}
+        ) : phase === "lobby" ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => copyText(roomCode, "code")}
+              className="btn-secondary h-8 px-3 text-xs"
+            >
+              {copied === "code" ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />}
+              <span>{copied === "code" ? "Copied" : "Copy code"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => copyText(window.location.href, "link")}
+              className="btn-secondary h-8 px-3 text-xs"
+            >
+              {copied === "link" ? <Check size={14} strokeWidth={1.5} /> : <LinkIcon size={14} strokeWidth={1.5} />}
+              <span>{copied === "link" ? "Link copied" : "Invite link"}</span>
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {error && (
-        <div className="mb-4 text-sm text-red-600 bg-red-50 dark:bg-red-900/30 dark:text-red-300 px-3 py-2 rounded-lg">
+        <div className="text-sm text-[var(--negative)] bg-[var(--negative-surface)] px-4 py-2.5 rounded-lg">
           {error}
         </div>
       )}
 
       {phase === "lobby" && (
-        <div className="card mb-6">
-          <h2 className="font-semibold mb-4">Players in Lobby</h2>
-          <ul className="space-y-2 mb-6">
+        <div className="card space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-medium text-[var(--text-primary)]">Players in lobby</h2>
+            <span className="font-mono text-xs text-[var(--text-muted)] num-tabular">
+              {(room?.players || []).length} connected
+            </span>
+          </div>
+
+          <ul className="divide-y divide-[var(--border-hairline)]">
             {(room?.players || []).map((p) => (
-              <li key={p.userId} className="px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800/60 flex justify-between">
-                <span>{p.username}</span>
+              <li key={p.userId} className="py-2.5 flex items-center justify-between text-sm">
+                <span className="text-[var(--text-primary)] font-medium">{p.username}</span>
                 {p.userId === room?.hostUserId && (
-                  <span className="text-xs text-brand-600 dark:text-brand-400 font-semibold">HOST</span>
+                  <span className="font-mono text-xs text-[var(--accent-ink)]">Host</span>
                 )}
               </li>
             ))}
           </ul>
 
           {isHost ? (
-            <button onClick={handleStart} disabled={starting} className="btn-primary w-full">
-              {starting ? "Starting..." : "Start Game"}
+            <button type="button" onClick={handleStart} disabled={starting} className="btn-accent w-full">
+              <Play size={16} strokeWidth={1.5} />
+              <span>{starting ? "Starting round" : "Start quiz"}</span>
             </button>
           ) : (
-            <p className="text-sm text-gray-400 text-center">Waiting for the host to start the game...</p>
+            <p className="text-sm text-[var(--text-muted)] text-center py-2">
+              Waiting for the host to start the quiz
+            </p>
           )}
         </div>
       )}
 
       {(phase === "playing" || phase === "answered" || phase === "timeUp") && question && (
-        <>
+        <div className="space-y-6">
           <QuestionCard
             question={question}
             selectedIndex={selectedIndex}
@@ -148,28 +214,37 @@ export default function GameRoom() {
             onSelect={handleAnswer}
             disabled={phase !== "playing"}
           />
-          <div className="mt-6">
-            <Scoreboard players={scoreboard} />
-          </div>
-        </>
+          <Scoreboard players={scoreboard} />
+        </div>
       )}
 
       {phase === "finished" && finalResults && (
         <div className="space-y-6">
-          <div className="card text-center">
-            <p className="text-sm text-gray-400 uppercase tracking-wide mb-1">Winner</p>
-            <p className="text-3xl font-bold text-brand-600 dark:text-brand-400">
-              🏆 {finalResults.winner?.username || "N/A"}
+          <div className="card flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-11 h-11 rounded-lg bg-[var(--accent-surface)] text-[var(--accent-ink)] flex items-center justify-center shrink-0">
+                <Award size={20} strokeWidth={1.5} />
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-muted)]">Match winner</p>
+                <p className="text-xl font-medium text-[var(--text-primary)]">
+                  {finalResults.winner?.username || "No winner"}
+                </p>
+              </div>
+            </div>
+            <p className="font-mono text-2xl font-medium num-tabular text-[var(--accent-ink)]">
+              {finalResults.winner?.score ?? 0} pts
             </p>
-            <p className="text-gray-500">{finalResults.winner?.score ?? 0} points</p>
           </div>
-          <Scoreboard players={finalResults.leaderboard} title="Final Leaderboard" />
-          <div className="flex gap-4">
-            <button onClick={() => navigate("/dashboard")} className="btn-primary flex-1">
-              Back to Dashboard
+
+          <Scoreboard players={finalResults.leaderboard} title="Final standings" />
+
+          <div className="flex flex-wrap gap-3">
+            <button type="button" onClick={() => navigate("/dashboard")} className="btn-primary flex-1">
+              Back to dashboard
             </button>
-            <button onClick={() => navigate("/create-room")} className="btn-secondary flex-1">
-              Host Another Game
+            <button type="button" onClick={() => navigate("/create-room")} className="btn-secondary flex-1">
+              Host another game
             </button>
           </div>
         </div>

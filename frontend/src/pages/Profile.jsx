@@ -19,7 +19,7 @@ export default function Profile() {
       const merged = { ...user, ...updated };
       setUser(merged);
       localStorage.setItem("user", JSON.stringify(merged));
-      setMessage("Profile updated successfully.");
+      setMessage("Profile updated");
     } catch (err) {
       setError(err.response?.data?.message || "Failed to update profile");
     } finally {
@@ -28,28 +28,29 @@ export default function Profile() {
   };
 
   return (
-    <div className="max-w-md mx-auto px-4 py-10">
+    <div className="max-w-md mx-auto px-6 py-10 animate-fade-rise">
       <div className="card">
-        <h1 className="text-2xl font-bold mb-6 text-gray-900 dark:text-gray-100">Your Profile</h1>
+        <h1 className="text-2xl font-medium tracking-tight mb-1 text-[var(--text-primary)]">Profile</h1>
+        <p className="text-sm text-[var(--text-secondary)] mb-6">Account details and display name</p>
 
         {message && (
-          <div className="mb-4 text-sm text-green-600 bg-green-50 dark:bg-green-900/30 dark:text-green-300 px-3 py-2 rounded-lg">
+          <div className="mb-4 text-sm text-[var(--positive)] bg-[var(--positive-surface)] px-3 py-2.5 rounded-lg">
             {message}
           </div>
         )}
         {error && (
-          <div className="mb-4 text-sm text-red-600 bg-red-50 dark:bg-red-900/30 dark:text-red-300 px-3 py-2 rounded-lg">
+          <div className="mb-4 text-sm text-[var(--negative)] bg-[var(--negative-surface)] px-3 py-2.5 rounded-lg">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="text-sm font-medium block mb-1">Email</label>
-            <input className="input-field opacity-60" value={user?.email || ""} disabled />
+            <label className="text-sm font-medium block mb-1.5 text-[var(--text-primary)]">Email</label>
+            <input className="input-field opacity-65" value={user?.email || ""} disabled />
           </div>
           <div>
-            <label className="text-sm font-medium block mb-1">Username</label>
+            <label className="text-sm font-medium block mb-1.5 text-[var(--text-primary)]">Username</label>
             <input
               className="input-field"
               value={username}
@@ -59,7 +60,7 @@ export default function Profile() {
             />
           </div>
           <button type="submit" disabled={saving} className="btn-primary w-full">
-            {saving ? "Saving..." : "Save Changes"}
+            {saving ? "Saving" : "Save changes"}
           </button>
         </form>
       </div>
